@@ -158,7 +158,7 @@ h3.sec small{font-stretch:100%;font-weight:500;font-size:13px;color:var(--mu)}
 
 /* --- nav --- */
 nav.tabs{position:fixed;left:0;right:0;bottom:0;z-index:30;background:rgba(0,0,0,.95);border-top:1px solid var(--line);
-  display:grid;grid-template-columns:repeat(4,1fr);height:calc(var(--nav) + var(--safe-b));padding-bottom:var(--safe-b)}
+  display:grid;grid-template-columns:repeat(5,1fr);height:calc(var(--nav) + var(--safe-b));padding-bottom:var(--safe-b)}
 nav.tabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:12px;color:var(--mu);font-weight:600}
 nav.tabs button .ic{font-size:22px;line-height:1;filter:grayscale(1);opacity:.7}
 nav.tabs button.on{color:var(--tx)}
@@ -206,6 +206,29 @@ nav.tabs button.on .ic{filter:none;opacity:1}
 details.raw{margin-top:10px;font-size:13px;color:var(--mu)}
 details.raw pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:var(--r-sm);max-height:200px;overflow:auto}
 .ocrbanner{background:#1d1606;border:1px solid #5a4410;color:var(--carbs);border-radius:var(--r-sm);padding:10px 12px;font-size:14px;margin:6px 0 10px}
+
+.chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.chiprow .burnchip{margin-top:0}
+.gline{font-size:13px;color:var(--mu);margin-top:4px}
+.gline b{color:var(--tx)}
+.bal-neg{color:var(--ok)!important}
+.bal-pos{color:var(--warn)!important}
+
+/* --- peso --- */
+.wnow{display:flex;align-items:flex-end;justify-content:space-between;gap:10px}
+.wnow .big{font-stretch:62%;font-weight:900;font-size:64px;line-height:.9}
+.wnow .big small{font-size:20px;font-weight:700;margin-left:4px;font-stretch:100%}
+.wstats{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:12px}
+.wstats div{background:var(--bg);border-radius:var(--r-sm);padding:8px 6px;text-align:center}
+.wstats b{display:block;font-size:20px;font-stretch:75%;font-weight:800}
+.wstats span{font-size:11px;color:var(--mu)}
+.wchart{width:100%;height:220px;display:block}
+.wchart text{fill:var(--mu);font-size:10px;font-family:var(--font)}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mu);margin-top:4px}
+.src{font-size:11px;color:var(--mu);border:1px solid var(--line);border-radius:999px;padding:1px 7px;margin-left:6px}
+textarea.raw{width:100%;min-height:160px;background:var(--bg);color:var(--mu);border:1px solid var(--line);border-radius:var(--r-sm);font-size:12px;padding:8px}
+.status{font-size:14px;margin:8px 0;padding:10px 12px;border-radius:var(--r-sm);background:var(--bg)}
+.status.ok{color:var(--ok)} .status.err{color:var(--bad)}
 
 .toast{position:fixed;left:12px;right:12px;bottom:calc(var(--nav) + var(--safe-b) + 12px);z-index:70;background:var(--tx);color:#000;border-radius:var(--r-md);
   padding:12px 8px 12px 16px;display:flex;align-items:center;gap:10px;font-weight:600;transform:translateY(20px);opacity:0;pointer-events:none;transition:.2s}
@@ -270,6 +293,24 @@ details.raw pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-ra
     <button class="btn block" id="newMeal" style="margin-top:12px">Crea pasto ricorrente</button>
   </section>
 
+  <!-- ===== PESO ===== -->
+  <section class="view" id="v-weight">
+    <div class="card">
+      <div class="wnow">
+        <div><div class="hint" style="margin:0" id="wNowLbl">Peso di oggi</div><div class="big num" id="wNow">—</div></div>
+        <button class="btn pri" id="wAdd">Inserisci peso</button>
+      </div>
+      <div class="wstats" id="wStats"></div>
+    </div>
+    <div class="card">
+      <div class="chips" id="wRange" style="margin-bottom:6px"></div>
+      <svg class="wchart" id="wChart" viewBox="0 0 360 220" preserveAspectRatio="none" role="img" aria-label="Grafico del peso"></svg>
+      <div class="legend"><span><span class="dot" style="background:var(--mu)"></span>pesate</span><span><span class="dot" style="background:var(--protein)"></span>tendenza (media mobile)</span></div>
+    </div>
+    <h3 class="sec">Pesate <small id="wCount"></small></h3>
+    <div class="list" id="wList"></div>
+  </section>
+
   <!-- ===== ALTRO ===== -->
   <section class="view" id="v-more">
     <div class="card">
@@ -280,9 +321,38 @@ details.raw pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-ra
     </div>
 
     <div class="card">
-      <h4>Calorie bruciate (Garmin)</h4>
-      <p>Inserisci le kcal «Attive» che vedi nell'app Garmin Connect: si aggiungono al budget del giorno. Si imposta anche toccando la riga «Attività» sull'etichetta di oggi.</p>
-      <label class="switch"><span>Aggiungi le kcal attive al budget</span><input type="checkbox" id="useBurn"></label>
+      <h4>Confronto calorie</h4>
+      <p>Scegli con cosa confrontare quello che mangi.</p>
+      <div class="field"><label for="goalMode">Confronta con</label>
+        <select id="goalMode">
+          <option value="garmin">Calorie bruciate secondo Garmin</option>
+          <option value="fixed">Obiettivo fisso (sopra)</option>
+        </select></div>
+      <div class="field" id="fixedOpts" style="margin-top:8px">
+        <label class="switch"><span>Aggiungi le kcal attive all'obiettivo fisso</span><input type="checkbox" id="useBurn"></label>
+      </div>
+    </div>
+
+    <div class="card">
+      <h4>Garmin Connect</h4>
+      <p>Scarica in automatico le calorie bruciate e le pesate dalla bilancia Garmin. La chiave resta solo su questo telefono.</p>
+      <div class="field"><label for="gMode">Collegamento</label>
+        <select id="gMode">
+          <option value="off">Spento (inserisco le kcal a mano)</option>
+          <option value="direct">Diretto con la chiave API</option>
+          <option value="proxy">Tramite ponte Cloudflare</option>
+        </select></div>
+      <div id="gDirect" class="field" style="margin-top:8px"><label for="gKey">Chiave API personale Garmin</label><input id="gKey" type="password" autocomplete="off" placeholder="incolla la chiave"></div>
+      <div id="gProxy" style="margin-top:8px">
+        <div class="field"><label for="gUrl">Indirizzo del ponte</label><input id="gUrl" type="url" autocomplete="off" placeholder="https://garmin-ponte.tuonome.workers.dev"></div>
+        <div class="field" style="margin-top:8px"><label for="gPass">Password del ponte</label><input id="gPass" type="password" autocomplete="off"></div>
+      </div>
+      <div class="status" id="gStatus">Non collegato.</div>
+      <div class="btnrow">
+        <button class="btn pri" id="gSync">Prova e scarica</button>
+        <button class="btn" id="gRawBtn">Risposta grezza</button>
+      </div>
+      <textarea class="raw hidden" id="gRaw" readonly></textarea>
     </div>
 
     <div class="card">
@@ -308,6 +378,7 @@ details.raw pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-ra
   <button class="on" data-view="home"><span class="ic">🍽️</span>Oggi</button>
   <button data-view="diary"><span class="ic">📒</span>Diario</button>
   <button data-view="meals"><span class="ic">🔁</span>Ricorrenti</button>
+  <button data-view="weight"><span class="ic">⚖️</span>Peso</button>
   <button data-view="more"><span class="ic">⚙️</span>Altro</button>
 </nav>
 
@@ -429,6 +500,7 @@ const $$ = (s, r = document) => [...r.querySelectorAll(s)];
 const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".").replace(/[^\d.\-]/g, "")); return isFinite(n) ? n : 0; };
 const r1 = n => Math.round(n * 10) / 10;
+const kgf = n => r1(n).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fmt = (n, d = 1) => { const v = d ? r1(n) : Math.round(n); return v.toLocaleString("it-IT", { maximumFractionDigits: d }); };
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -451,7 +523,7 @@ const slotName = k => (SLOTS.find(s => s[0] === k) || SLOTS[2])[1];
 const defaultSlot = () => { const h = new Date().getHours() + new Date().getMinutes() / 60; return h < 10.5 ? "colazione" : h < 15 ? "pranzo" : h < 18.5 ? "spuntini" : "cena"; };
 
 /* ---------- storage ---------- */
-const K = { foods: "dsp_foods", diary: "dsp_diary", meals: "dsp_meals", set: "dsp_settings" };
+const K = { foods: "dsp_foods", diary: "dsp_diary", meals: "dsp_meals", set: "dsp_settings", weights: "dsp_weights" };
 const load = (k, d) => { try { const v = localStorage.getItem(k); return v ? JSON.parse(v) : d; } catch { return d; } };
 const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); return true; } catch { toast("Memoria piena: esporta un backup e cancella giorni vecchi"); return false; } };
 let foods = load(K.foods, []);
@@ -459,9 +531,11 @@ let diary = load(K.diary, {});
 let meals = load(K.meals, []);
 let S = Object.assign({
   targets: { kcal: 2200, carbs: 270, sugars: 50, protein: 120, fat: 70, satFat: 20, fiber: 30, salt: 5 },
-  useBurn: true, lastBackup: null
+  useBurn: true, lastBackup: null, goalMode: "garmin", wRange: 30,
 }, load(K.set, {}));
-const persist = () => { save(K.foods, foods); save(K.diary, diary); save(K.meals, meals); save(K.set, S); };
+S.g = Object.assign({ mode: "off", key: "", url: "", pass: "", tok: "", tokExp: 0, last: 0 }, S.g || {});
+let weights = load(K.weights, {});   // { "AAAA-MM-GG": { kg, src: "man"|"garmin", ts } }
+const persist = () => { save(K.foods, foods); save(K.diary, diary); save(K.meals, meals); save(K.set, S); save(K.weights, weights); };
 const day = k => (diary[k] ||= { e: [], burn: 0 });
 
 let cur = dkey(new Date());
@@ -469,7 +543,11 @@ let cur = dkey(new Date());
 /* ---------- calcoli ---------- */
 const calc = (f, g) => { const o = {}; NK.forEach(k => o[k] = (num(f[k]) * g) / 100); return o; };
 const sum = list => { const o = Object.fromEntries(NK.map(k => [k, 0])); list.forEach(e => NK.forEach(k => o[k] += num(e.n?.[k]))); return o; };
-const budget = k => S.targets.kcal + (S.useBurn ? num(day(k).burn) : 0);
+// kcal attive del giorno: quelle Garmin se scaricate, altrimenti quelle inserite a mano
+const activeK = k => { const D = diary[k] || {}; return D.gActive != null ? num(D.gActive) : num(D.burn); };
+// con Garmin attivo e dati presenti il confronto è con le kcal bruciate; altrimenti con l'obiettivo fisso
+const useGarminGoal = k => S.goalMode === "garmin" && diary[k]?.gTotal > 0;
+const budget = k => useGarminGoal(k) ? num(diary[k].gTotal) : S.targets.kcal + (S.useBurn ? activeK(k) : 0);
 
 /* ---------- toast ---------- */
 let toastT;
@@ -508,7 +586,9 @@ $$("[data-close]").forEach(b => b.onclick = () => closeSheet(b.closest(".sheet")
 let view = "home";
 $$("nav.tabs button").forEach(b => b.onclick = () => {
   view = b.dataset.view;
+  if (view === "home") { cur = dkey(new Date()); $("#q").value = ""; }   // «Oggi» riporta sempre al giorno corrente
   $$("nav.tabs button").forEach(x => x.classList.toggle("on", x === b));
+  $("header.top").classList.toggle("hidden", view === "weight" || view === "more");
   $$("section.view").forEach(s => s.classList.toggle("on", s.id === "v-" + view));
   scrollTo(0, 0); render();
 });
@@ -524,6 +604,7 @@ function render() {
   if (view === "home") { renderLabel(); renderQuickMeals(); renderFoods(); }
   if (view === "diary") renderDiary();
   if (view === "meals") renderMeals();
+  if (view === "weight") renderWeight();
   if (view === "more") renderMore();
 }
 function renderHeader() {
@@ -544,19 +625,39 @@ function renderLabel() {
       <span class="v num" ${over ? 'style="color:var(--bad)"' : ""}>${fmt(v)} <small>/ ${fmt(tg, 0)} g</small></span>
       <div class="bar"><i style="width:${p}%;background:var(${over ? "--bad" : n.c})"></i></div></div>`;
   };
-  $("#dayLabel").innerHTML = `
-    <h2>Valori del giorno</h2>
-    <div class="sub"><span>${D.e.length} alimenti registrati</span><span>obiettivo ${fmt(B, 0)} kcal</span></div>
-    <div class="rule-thick"></div>
+  const G = useGarminGoal(cur), hasG = D.gTotal > 0;
+  const bal = T.kcal - B; // negativo = deficit
+  const isToday = cur === dkey(new Date());
+  const upd = D.gSync ? new Date(D.gSync).toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" }) : "";
+  const kcalRow = G ? `
+    <div class="kcalrow">
+      <div class="big num">${fmt(T.kcal, 0)}<small>kcal mangiate</small></div>
+      <div class="side">bilancio<b class="num ${bal <= 0 ? "bal-neg" : "bal-pos"}">${bal > 0 ? "+" : "−"}${fmt(Math.abs(bal), 0)}</b></div>
+    </div>
+    <div class="kbar"><i class="${bal > 0 ? "over" : ""}" style="width:${pct}%"></i></div>
+    <div class="gline">⌚ Garmin: <b class="num">${fmt(D.gTotal, 0)}</b> kcal bruciate${isToday ? " finora" : ""}${D.gActive != null ? ` (attive <b class="num">${fmt(D.gActive, 0)}</b>${D.gBmr ? `, a riposo <b class="num">${fmt(D.gBmr, 0)}</b>` : ""})` : ""}${upd ? ` · agg. ${upd}` : ""}</div>`
+  : `
     <div class="kcalrow">
       <div class="big num">${fmt(T.kcal, 0)}<small>kcal</small></div>
       <div class="side">${rem >= 0 ? "restano" : "oltre di"}<b class="num ${rem < 0 ? "over" : ""}">${fmt(Math.abs(rem), 0)}</b></div>
     </div>
-    <div class="kbar"><i class="${rem < 0 ? "over" : ""}" style="width:${pct}%"></i></div>
-    <button class="burnchip" id="burnChip">⌚ Attività Garmin: <b class="num">${D.burn ? "+" + fmt(D.burn, 0) + " kcal" : "tocca per inserire"}</b>${S.useBurn ? "" : " (non conteggiate)"}</button>
+    <div class="kbar"><i class="${rem < 0 ? "over" : ""}" style="width:${pct}%"></i></div>`;
+  const w = weights[cur];
+  $("#dayLabel").innerHTML = `
+    <h2>Valori del giorno</h2>
+    <div class="sub"><span>${D.e.length} alimenti registrati</span><span>${G ? `bruciate ${fmt(B, 0)} kcal` : `obiettivo ${fmt(B, 0)} kcal`}</span></div>
+    <div class="rule-thick"></div>
+    ${kcalRow}
+    <div class="chiprow">
+      ${hasG ? "" : `<button class="burnchip" id="burnChip">⌚ Attività: <b class="num">${D.burn ? "+" + fmt(D.burn, 0) + " kcal" : "tocca per inserire"}</b>${S.useBurn ? "" : " (non conteggiate)"}</button>`}
+      ${hasG && S.g.mode !== "off" && isToday ? `<button class="burnchip" id="gRefresh">↻ Aggiorna Garmin</button>` : ""}
+      <button class="burnchip" id="wChip">⚖️ ${w ? `<b class="num">${kgf(w.kg)} kg</b>` : "Peso: <b>tocca per inserire</b>"}</button>
+    </div>
     <div class="rule-mid"></div>
     ${NUT.slice(1).map(row).join("")}`;
-  $("#burnChip").onclick = editBurn;
+  $("#burnChip") && ($("#burnChip").onclick = editBurn);
+  $("#gRefresh") && ($("#gRefresh").onclick = () => garminSync({ force: true }));
+  $("#wChip").onclick = () => editWeight(cur);
 }
 
 function editBurn() {
@@ -1040,6 +1141,179 @@ $("#mDelete").onclick = () => { const i = meals.findIndex(x => x.id === mDraft.i
   toast("Pasto eliminato", () => { meals.splice(i, 0, rm); persist(); render(); }); };
 $("#newMeal").onclick = () => openMealEditor(null);
 
+/* ---------- peso ---------- */
+const wDates = () => Object.keys(weights).filter(k => weights[k]?.kg > 0).sort();
+// tendenza: media mobile esponenziale al 10% (metodo «Hacker's Diet»), toglie gli sbalzi d'acqua giornalieri
+function trendSeries() { let t = null; return wDates().map(k => { const kg = weights[k].kg; t = t == null ? kg : t + 0.1 * (kg - t); return { k, kg, t }; }); }
+function trendAt(series, k) { let v = null; for (const p of series) { if (p.k > k) break; v = p.t; } return v; }
+function editWeight(k) {
+  const d = new Date(k + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "long" });
+  const prev = wDates().filter(x => x < k).pop();
+  numPrompt({ title: `Peso del ${d}`, unit: "kg", value: weights[k] ? String(weights[k].kg).replace(".", ",") : "",
+    hint: (prev ? `Ultima pesata: ${kgf(weights[prev].kg)} kg. ` : "") + "Lascia vuoto e salva per eliminare la pesata.",
+    ok: v => {
+      if (!String(v).trim()) { if (weights[k]) { delete weights[k]; persist(); render(); toast("Pesata eliminata"); } return; }
+      const kg = num(v); if (kg < 25 || kg > 300) { toast("Peso non valido"); return; }
+      weights[k] = { kg: Math.round(kg * 100) / 100, src: "man", ts: Date.now() }; persist(); render(); toast(`Peso salvato: ${fmt(kg, 1)} kg`);
+    } });
+}
+function renderWeight() {
+  const today = dkey(new Date()), ser = trendSeries(), last = ser[ser.length - 1];
+  const w = weights[today];
+  $("#wNowLbl").textContent = w ? "Peso di oggi" : last ? `Ultima pesata (${new Date(last.k + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" })})` : "Peso di oggi";
+  $("#wNow").innerHTML = w ? `${kgf(w.kg)}<small>kg</small>` : last ? `${kgf(last.kg)}<small>kg</small>` : "—";
+  $("#wAdd").textContent = w ? "Modifica" : "Inserisci peso";
+  if (ser.length >= 2) {
+    const tNow = last.t, t7 = trendAt(ser, addDays(last.k, -7)), t30 = trendAt(ser, addDays(last.k, -30));
+    const d7 = t7 != null ? tNow - t7 : null, d30 = t30 != null ? tNow - t30 : null;
+    const sg = v => v == null ? "—" : (v > 0 ? "+" : v < 0 ? "−" : "") + fmt(Math.abs(v), 1);
+    // 1 kg di peso corporeo ≈ 7700 kcal
+    const kday = d7 != null ? (d7 * 7700) / 7 : null;
+    $("#wStats").innerHTML = `<div><b class="num" style="color:var(--protein)">${kgf(tNow)}</b><span>tendenza kg</span></div>
+      <div><b class="num">${sg(d7)}</b><span>kg in 7 giorni</span></div>
+      <div><b class="num">${kday == null ? "—" : (kday > 0 ? "+" : "−") + fmt(Math.abs(kday), 0)}</b><span>bilancio kcal/giorno</span></div>`;
+    $("#wStats").title = d30 != null ? `30 giorni: ${sg(d30)} kg` : "";
+  } else $("#wStats").innerHTML = `<div style="grid-column:1/-1"><span>Dopo qualche pesata qui compaiono la tendenza e la variazione settimanale.</span></div>`;
+  // grafico
+  const ranges = [[30, "30 giorni"], [90, "3 mesi"], [365, "1 anno"], [0, "Tutto"]];
+  $("#wRange").innerHTML = ranges.map(([v, l]) => `<button class="chip ${S.wRange === v ? "on" : ""}" data-r="${v}">${l}</button>`).join("");
+  $("#wRange").onclick = e => { const b = e.target.closest("[data-r]"); if (b) { S.wRange = +b.dataset.r; persist(); renderWeight(); } };
+  const from = S.wRange ? addDays(today, -S.wRange) : "0000";
+  const pts = ser.filter(p => p.k >= from);
+  const svg = $("#wChart");
+  if (pts.length < 2) { svg.innerHTML = `<text x="180" y="110" text-anchor="middle">Servono almeno due pesate in questo periodo</text>`; }
+  else {
+    const W = 360, H = 220, L = 34, R = 6, T = 10, B = 20;
+    const t0 = new Date(pts[0].k).getTime(), t1 = Math.max(t0 + 864e5, new Date(pts[pts.length - 1].k).getTime());
+    const vals = pts.flatMap(p => [p.kg, p.t]); let lo = Math.min(...vals), hi = Math.max(...vals);
+    const pad = Math.max(0.3, (hi - lo) * 0.1); lo -= pad; hi += pad;
+    const X = k => L + ((new Date(k).getTime() - t0) / (t1 - t0)) * (W - L - R), Y = v => T + (1 - (v - lo) / (hi - lo)) * (H - T - B);
+    const ticks = [lo + pad, (lo + hi) / 2, hi - pad];
+    const lbl = k => new Date(k + "T12:00").toLocaleDateString("it-IT", { day: "numeric", month: "short" });
+    svg.innerHTML = ticks.map(v => `<line x1="${L}" x2="${W - R}" y1="${Y(v)}" y2="${Y(v)}" stroke="#2c3036" stroke-width="1"/><text x="${L - 4}" y="${Y(v) + 3}" text-anchor="end">${fmt(v, 1)}</text>`).join("") +
+      pts.map(p => `<line x1="${X(p.k)}" x2="${X(p.k)}" y1="${Y(p.kg)}" y2="${Y(p.t)}" stroke="#3a3f47" stroke-width="1"/>`).join("") +
+      pts.map(p => `<circle cx="${X(p.k)}" cy="${Y(p.kg)}" r="${pts.length > 120 ? 1.5 : 2.5}" fill="#8b9099"/>`).join("") +
+      `<polyline fill="none" stroke="#6fb7ff" stroke-width="2.5" stroke-linejoin="round" points="${pts.map(p => `${X(p.k).toFixed(1)},${Y(p.t).toFixed(1)}`).join(" ")}"/>` +
+      `<text x="${L}" y="${H - 4}">${lbl(pts[0].k)}</text><text x="${W - R}" y="${H - 4}" text-anchor="end">${lbl(pts[pts.length - 1].k)}</text>`;
+  }
+  // elenco
+  const ds = wDates().reverse();
+  $("#wCount").textContent = ds.length ? `${ds.length} in totale` : "";
+  $("#wList").innerHTML = ds.length ? ds.slice(0, 60).map((k, i) => {
+    const prev = ds[i + 1], diff = prev ? weights[k].kg - weights[prev].kg : null;
+    return `<button class="item" data-k="${k}" style="width:100%"><div class="main"><div class="t">${new Date(k + "T12:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" })}${weights[k].src === "garmin" ? '<span class="src">Garmin</span>' : ""}</div>
+      <div class="b">${diff == null ? "" : (diff > 0 ? "+" : diff < 0 ? "−" : "±") + fmt(Math.abs(diff), 1) + " kg rispetto alla precedente"}</div></div>
+      <div class="k num" style="padding-right:8px">${kgf(weights[k].kg)}<small>kg</small></div></button>`;
+  }).join("") : `<div class="empty">Nessuna pesata. Ogni mattina tocca «Inserisci peso»: bastano due secondi.</div>`;
+}
+$("#wAdd").onclick = () => editWeight(dkey(new Date()));
+$("#wList").onclick = e => { const b = e.target.closest("[data-k]"); if (b) editWeight(b.dataset.k); };
+
+/* ---------- Garmin Connect (API personale) ---------- */
+const G_BASE = "https://personal.connectapi.garmin.com";
+let gBusy = false; const lastRaw = {};
+async function gToken() {
+  if (S.g.tok && S.g.tokExp > Date.now() + 3600e3) return S.g.tok;
+  if (!S.g.key.trim()) throw new Error("manca la chiave API");
+  const r = await fetch(G_BASE + "/personalapitoken-service/personal-api/personal-api-key/token", { method: "POST", headers: { Authorization: "ApiKey " + S.g.key.trim() } });
+  const txt = (await r.text()).trim().replace(/^"|"$/g, "");
+  if (!r.ok || !txt.startsWith("eyJ")) throw new Error(`chiave rifiutata da Garmin (errore ${r.status})`);
+  let exp = Date.now() + 23 * 3600e3;
+  try { const p = JSON.parse(atob(txt.split(".")[1].replace(/-/g, "+").replace(/_/g, "/"))); if (p.exp) exp = p.exp * 1000; } catch {}
+  S.g.tok = txt; S.g.tokExp = exp; persist(); return txt;
+}
+async function gFetch(path) {
+  if (S.g.mode === "proxy") {
+    if (!S.g.url.trim()) throw new Error("manca l'indirizzo del ponte");
+    const r = await fetch(S.g.url.trim().replace(/\/+$/, "") + "/?path=" + encodeURIComponent(path), { headers: { "X-App-Password": S.g.pass } });
+    const txt = await r.text();
+    if (r.status === 401) throw new Error("password del ponte sbagliata");
+    if (!r.ok) throw new Error(`errore ${r.status}: ${txt.slice(0, 140)}`);
+    return txt ? JSON.parse(txt) : null;
+  }
+  if (S.g.mode === "direct") {
+    const go = async () => fetch(G_BASE + path, { headers: { Authorization: "Bearer " + (await gToken()), Accept: "application/json" } });
+    let r = await go();
+    if (r.status === 401) { S.g.tok = ""; r = await go(); }
+    const txt = await r.text();
+    if (!r.ok) throw new Error(`errore ${r.status}: ${txt.slice(0, 140)}`);
+    return txt ? JSON.parse(txt) : null;
+  }
+  throw new Error("collegamento spento");
+}
+const gErr = e => e instanceof TypeError ? "il browser blocca la chiamata diretta a Garmin: usa il ponte Cloudflare" : (e.message || String(e));
+function flat(o, p = "", out = {}) {
+  if (o && typeof o === "object" && !Array.isArray(o)) { for (const [k, v] of Object.entries(o)) flat(v, p ? p + "." + k : k, out); }
+  else out[p] = o;
+  return out;
+}
+function findArray(j) {
+  if (Array.isArray(j)) return j;
+  if (j && typeof j === "object") { for (const v of Object.values(j)) if (Array.isArray(v) && v.length && typeof v[0] === "object") return v; return [j]; }
+  return [];
+}
+// Garmin non documenta pubblicamente i nomi dei campi: li cerco per nome, scartando obiettivi e consumi
+function pickNum(f, res) {
+  const not = /goal|target|consum|remain|net|percent/i;
+  for (const re of res) for (const [k, v] of Object.entries(f)) if (re.test(k) && !not.test(k) && typeof v === "number") return v;
+  return null;
+}
+function parseDaily(item) {
+  const f = flat(item);
+  const date = String(f.calendarDate || f.summaryDate || f.date || f.calendar_date || "").slice(0, 10);
+  let total = pickNum(f, [/(^|\.)calories\.total(kilocalories|kcal)?(\.value)?$/i, /totalkilocalories/i, /calor\w*\.total/i, /total\w*calor/i]);
+  const active = pickNum(f, [/(^|\.)calories\.active(kilocalories|kcal)?(\.value)?$/i, /activekilocalories/i, /calor\w*\.active/i, /active\w*calor/i]);
+  const bmr = pickNum(f, [/(^|\.)calories\.(bmr|resting)(kilocalories|kcal)?(\.value)?$/i, /bmrkilocalories/i, /calor\w*\.(bmr|resting|basal|wellness)/i, /(bmr|resting|basal)\w*calor/i]);
+  if (total == null && active != null && bmr != null) total = active + bmr;
+  return { date, total, active, bmr };
+}
+function parseWeights(j) {
+  const out = {};
+  const walk = o => {
+    if (Array.isArray(o)) { o.forEach(walk); return; }
+    if (!o || typeof o !== "object") return;
+    const w = [o.weight, o.weightInGrams, o.weightGrams].find(v => typeof v === "number" && v > 0);
+    if (w != null) {
+      const ts = [o.timestampGMT, o.timestamp, o.date, o.measurementTimestamp, o.samplePk].find(v => typeof v === "number" && v > 1e11);
+      let d = [o.calendarDate, o.summaryDate, o.measurementDate, o.date].find(v => typeof v === "string");
+      d = d ? d.slice(0, 10) : ts ? dkey(ts) : null;
+      const kg = w > 1000 ? w / 1000 : w;
+      if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && kg > 25 && kg < 300) { const t = ts || 0; if (!out[d] || t < out[d].t) out[d] = { kg: Math.round(kg * 100) / 100, t }; } // tengo la prima del giorno (mattino)
+    }
+    Object.values(o).forEach(v => { if (v && typeof v === "object") walk(v); });
+  };
+  walk(j); return out;
+}
+function setGStatus(msg, ok) { S.g.status = msg; S.g.statusOk = ok; const el = $("#gStatus"); if (el) { el.textContent = msg; el.className = "status " + (ok == null ? "" : ok ? "ok" : "err"); } }
+async function garminSync({ force = false, quiet = false } = {}) {
+  if (S.g.mode === "off" || gBusy) return;
+  if (!force && Date.now() - S.g.last < 15 * 60e3) return;
+  gBusy = true; setGStatus("Scarico da Garmin…", null);
+  if (!quiet) toast("Scarico da Garmin…");
+  const today = dkey(new Date()); const msgs = []; let okCal = false, okAny = false;
+  try {
+    const j = await gFetch(`/usersummary-service/v2/dailysummaries?startDate=${addDays(today, -6)}&endDate=${today}`);
+    lastRaw.calorie = j; okAny = true;
+    let n = 0;
+    findArray(j).forEach(it => { const p = parseDaily(it); if (/^\d{4}-\d{2}-\d{2}$/.test(p.date) && p.total > 0) {
+      const D = day(p.date); D.gTotal = Math.round(p.total); D.gActive = p.active != null ? Math.round(p.active) : null; D.gBmr = p.bmr != null ? Math.round(p.bmr) : null; D.gSync = Date.now(); n++; } });
+    okCal = n > 0;
+    msgs.push(n ? `calorie di ${n} ${n === 1 ? "giorno" : "giorni"}` : "calorie: risposta ricevuta ma non riconosco i campi (premi «Risposta grezza» e mandami uno screenshot)");
+  } catch (e) { msgs.push("calorie: " + gErr(e)); }
+  try {
+    const j = await gFetch(`/weight-service/weight/range/${addDays(today, -30)}/${today}?includeAll=true`);
+    lastRaw.peso = j; okAny = true;
+    let n = 0;
+    Object.entries(parseWeights(j)).forEach(([k, v]) => { if (weights[k]?.src === "man") return; if (weights[k]?.kg !== v.kg) n++; weights[k] = { kg: v.kg, src: "garmin", ts: Date.now() }; });
+    if (n) msgs.push(`${n} pesate nuove`);
+  } catch (e) { if (okCal) msgs.push("peso: " + gErr(e)); }
+  if (okCal) S.g.last = Date.now();
+  const time = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
+  setGStatus(`${okCal ? "Collegato ✓" : okAny ? "Collegato, ma" : "Non riuscito:"} ${msgs.join(" · ")} (${time})`, okCal);
+  persist(); gBusy = false; render();
+  if (!quiet) toast(okCal ? "Garmin aggiornato" : "Garmin: controlla in Altro");
+}
+
 /* ---------- prompt numerico ---------- */
 let numCb = null;
 function numPrompt({ title, hint, unit, value, ok, withName, nameValue }) {
@@ -1054,9 +1328,14 @@ $("#numVal").onkeydown = e => { if (e.key === "Enter") $("#numOk").click(); };
 function renderMore() {
   $("#targetFields").innerHTML = NUT.map(n => `<div class="field"><label for="t-${n.k}"><span class="dot" style="background:var(${n.c})"></span>${n.l}</label><input id="t-${n.k}" data-k="${n.k}" inputmode="decimal" value="${S.targets[n.k] ?? ""}"></div>`).join("");
   $("#useBurn").checked = !!S.useBurn;
+  $("#goalMode").value = S.goalMode; $("#fixedOpts").classList.toggle("hidden", S.goalMode !== "fixed");
+  $("#gMode").value = S.g.mode; $("#gKey").value = S.g.key; $("#gUrl").value = S.g.url; $("#gPass").value = S.g.pass;
+  $("#gDirect").classList.toggle("hidden", S.g.mode !== "direct"); $("#gProxy").classList.toggle("hidden", S.g.mode !== "proxy");
+  $("#gSync").disabled = S.g.mode === "off";
+  setGStatus(S.g.mode === "off" ? "Non collegato: le kcal attive si inseriscono a mano dalla schermata Oggi." : S.g.status || "Premi «Prova e scarica».", S.g.mode === "off" ? null : S.g.statusOk ?? null);
   const lb = S.lastBackup ? new Date(S.lastBackup) : null;
   const days = lb ? Math.floor((Date.now() - lb) / 864e5) : null;
-  $("#backupInfo").innerHTML = `${foods.length} prodotti, ${meals.length} pasti ricorrenti, ${Object.keys(diary).filter(k => diary[k].e.length).length} giorni di diario.<br>` +
+  $("#backupInfo").innerHTML = `${foods.length} prodotti, ${meals.length} pasti ricorrenti, ${Object.keys(diary).filter(k => diary[k].e.length).length} giorni di diario, ${wDates().length} pesate.<br>` +
     (lb ? `Ultimo backup: ${lb.toLocaleDateString("it-IT")}${days > 14 ? ` <b style="color:var(--warn)">(${days} giorni fa)</b>` : ""}.` : `<b style="color:var(--warn)">Nessun backup ancora.</b> Salvalo su Google Drive dopo averlo esportato.`);
   const bytes = Object.values(K).reduce((a, k) => a + (localStorage.getItem(k)?.length || 0), 0);
   navigator.storage?.persisted?.().then(p => {
@@ -1071,6 +1350,16 @@ $("#autoMacros").onclick = () => {
   persist(); renderMore(); toast("Grammi ricavati: 50% carbo, 20% proteine, 30% grassi");
 };
 $("#useBurn").onchange = e => { S.useBurn = e.target.checked; persist(); };
+$("#goalMode").onchange = e => { S.goalMode = e.target.value; persist(); renderMore(); };
+$("#gMode").onchange = e => { S.g.mode = e.target.value; S.g.tok = ""; S.g.status = ""; persist(); renderMore(); };
+[["#gKey", "key"], ["#gUrl", "url"], ["#gPass", "pass"]].forEach(([id, k]) => $(id).onchange = e => { S.g[k] = e.target.value.trim(); if (k === "key") S.g.tok = ""; persist(); });
+$("#gSync").onclick = () => { ["key", "url", "pass"].forEach(k => S.g[k] = $("#g" + k[0].toUpperCase() + k.slice(1)).value.trim()); persist(); garminSync({ force: true }); };
+$("#gRawBtn").onclick = async () => {
+  const ta = $("#gRaw");
+  if (!Object.keys(lastRaw).length && S.g.mode !== "off") await garminSync({ force: true, quiet: true });
+  ta.value = Object.keys(lastRaw).length ? JSON.stringify(lastRaw, null, 1).slice(0, 8000) : "Nessuna risposta ricevuta. " + (S.g.status || "");
+  ta.classList.remove("hidden");
+};
 
 function download(obj, name) {
   const blob = new Blob([JSON.stringify(obj, null, 1)], { type: "application/json" });
@@ -1078,23 +1367,25 @@ function download(obj, name) {
   if (navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(() => {}); }
   else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
 }
-$("#expAll").onclick = () => { download({ app: "dispensa", v: 1, date: new Date().toISOString(), foods, meals, diary, settings: S }, `dispensa-backup-${dkey(new Date())}.json`); S.lastBackup = Date.now(); persist(); renderMore(); };
+$("#expAll").onclick = () => { download({ app: "dispensa", v: 2, date: new Date().toISOString(), foods, meals, diary, weights, settings: { ...S, g: { ...S.g, key: "", pass: "", tok: "" } } }, `dispensa-backup-${dkey(new Date())}.json`); S.lastBackup = Date.now(); persist(); renderMore(); };
 $("#expFoods").onclick = () => { download({ app: "dispensa", v: 1, date: new Date().toISOString(), foods, meals }, `dispensa-prodotti-${dkey(new Date())}.json`); S.lastBackup = Date.now(); persist(); renderMore(); };
 $("#impBtn").onclick = () => $("#impFile").click();
 $("#impFile").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
   let j; try { j = JSON.parse(await f.text()); } catch { toast("File non valido"); return; }
   const inFoods = Array.isArray(j) ? j : j.foods || [];
-  if (!inFoods.length && !j.diary && !j.meals) { toast("Il file non contiene dati della Dispensa"); return; }
+  if (!inFoods.length && !j.diary && !j.meals && !j.weights) { toast("Il file non contiene dati della Dispensa"); return; }
   const replace = confirm(`Il file contiene ${inFoods.length} prodotti.\n\nOK = SOSTITUISCI tutti i dati attuali\nAnnulla = UNISCI (aggiunge solo i prodotti nuovi)`);
-  if (replace) { foods = inFoods; meals = j.meals || []; if (j.diary) diary = j.diary; if (j.settings) S = Object.assign(S, j.settings); }
+  if (replace) { const myG = S.g; foods = inFoods; meals = j.meals || []; if (j.diary) diary = j.diary; if (j.weights) weights = j.weights;
+    if (j.settings) { S = Object.assign(S, j.settings); S.g = Object.assign({}, j.settings.g || {}, { key: myG.key, pass: myG.pass, url: S.g?.url || myG.url, tok: myG.tok, tokExp: myG.tokExp }); } }
   else {
     const key = x => x.barcode || norm(x.name + "|" + x.brand);
     const have = new Map(foods.map(x => [key(x), x])); let n = 0;
     const idMap = {};
     inFoods.forEach(x => { const h = have.get(key(x)); if (h) idMap[x.id] = h.id; else { const nx = { ...x, id: foods.some(y => y.id === x.id) ? uid() : x.id }; idMap[x.id] = nx.id; foods.push(nx); have.set(key(nx), nx); n++; } });
     (j.meals || []).forEach(m => { if (!meals.some(y => y.id === m.id)) meals.push({ ...m, items: m.items.map(it => ({ ...it, foodId: idMap[it.foodId] || it.foodId })) }); });
-    if (j.diary) Object.entries(j.diary).forEach(([k, d]) => { const D = day(k); const ids = new Set(D.e.map(x => x.id)); d.e.forEach(x => { if (!ids.has(x.id)) D.e.push(x); }); if (!D.burn && d.burn) D.burn = d.burn; });
+    if (j.diary) Object.entries(j.diary).forEach(([k, d]) => { const D = day(k); const ids = new Set(D.e.map(x => x.id)); (d.e || []).forEach(x => { if (!ids.has(x.id)) D.e.push(x); }); if (!D.burn && d.burn) D.burn = d.burn; if (!D.gTotal && d.gTotal) Object.assign(D, { gTotal: d.gTotal, gActive: d.gActive, gBmr: d.gBmr, gSync: d.gSync }); });
+    if (j.weights) Object.entries(j.weights).forEach(([k, w]) => { if (!weights[k]) weights[k] = w; });
     toast(`Uniti: ${n} prodotti nuovi`);
   }
   persist(); render(); if (replace) toast("Dati sostituiti dal backup");
@@ -1124,11 +1415,12 @@ $("#wipe").onclick = () => { if (!confirm("Eliminare prodotti, pasti, diario e i
 
 /* ---------- avvio ---------- */
 // pulizia: elimina giorni vuoti
-Object.keys(diary).forEach(k => { if (!diary[k].e?.length && !diary[k].burn) delete diary[k]; });
+Object.keys(diary).forEach(k => { diary[k].e ||= []; if (!diary[k].e.length && !diary[k].burn && !diary[k].gTotal) delete diary[k]; });
 // a mezzanotte (o quando riapri l'app il giorno dopo) torna su "oggi"
 let lastToday = dkey(new Date());
-document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { const t = dkey(new Date()); if (t !== lastToday) { if (cur === lastToday) cur = t; lastToday = t; render(); } } });
+document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") { const t = dkey(new Date()); if (t !== lastToday) { if (cur === lastToday) cur = t; lastToday = t; render(); } garminSync({ quiet: true }); } });
 render();
+garminSync({ quiet: true });   // all'apertura scarica i dati Garmin (al massimo ogni 15 minuti)
 </script>
 </body>
 </html>
