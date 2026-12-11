@@ -1170,7 +1170,7 @@ function editWeight(k) {
   numPrompt({ title: `Peso del ${d}`, unit: "kg", value: weights[k] ? String(weights[k].kg).replace(".", ",") : "",
     hint: (prev ? `Ultima pesata: ${kgf(weights[prev].kg)} kg. ` : "") + "Lascia vuoto e salva per eliminare la pesata.",
     ok: v => {
-      if (!String(v).trim()) { if (weights[k]) { delete weights[k]; persist(); render(); toast("Pesata eliminata"); } return; }
+      if (!String(v).trim()) { if (weights[k]) { if (weights[k].src === "garmin") weights[k] = { kg: 0, src: "man", ts: Date.now() }; else delete weights[k]; persist(); render(); toast("Pesata eliminata"); } return; }
       const kg = num(v); if (kg < 25 || kg > 300) { toast("Peso non valido"); return; }
       weights[k] = { kg: Math.round(kg * 100) / 100, src: "man", ts: Date.now() }; persist(); render(); toast(`Peso salvato: ${fmt(kg, 1)} kg`);
     } });
@@ -1243,10 +1243,12 @@ async function gToken() {
 async function gFetch(path) {
   if (S.g.mode === "proxy") {
     if (!S.g.url.trim()) throw new Error("manca l'indirizzo del ponte");
-    const r = await fetch(S.g.url.trim().replace(/\/+$/, "") + "/?path=" + encodeURIComponent(path), { headers: { "X-App-Password": S.g.pass } });
+    let base = S.g.url.trim().replace(/\/+$/, "");
+    if (!/^https?:\/\//i.test(base)) base = "https://" + base;   // senza https:// il browser cercherebbe il ponte dentro GitHub
+    const r = await fetch(base + "/?path=" + encodeURIComponent(path), { headers: { "X-App-Password": S.g.pass } });
     const txt = await r.text();
     if (r.status === 401) throw new Error("password del ponte sbagliata");
-    if (!r.ok) throw new Error(`errore ${r.status}: ${txt.slice(0, 140)}`);
+    if (!r.ok) throw new Error(`errore ${r.status}: ${/^\s*</.test(txt) ? "pagina non trovata, controlla l'indirizzo del ponte" : txt.slice(0, 160)}`);
     return txt ? JSON.parse(txt) : null;
   }
   if (S.g.mode === "direct") {
@@ -1279,26 +1281,27 @@ function pickNum(f, res) {
 function parseDaily(item) {
   const f = flat(item);
   const date = String(f.calendarDate || f.summaryDate || f.date || f.calendar_date || "").slice(0, 10);
-  let total = pickNum(f, [/(^|\.)calories\.total(kilocalories|kcal)?(\.value)?$/i, /totalkilocalories/i, /calor\w*\.total/i, /total\w*calor/i]);
-  const active = pickNum(f, [/(^|\.)calories\.active(kilocalories|kcal)?(\.value)?$/i, /activekilocalories/i, /calor\w*\.active/i, /active\w*calor/i]);
-  const bmr = pickNum(f, [/(^|\.)calories\.(bmr|resting)(kilocalories|kcal)?(\.value)?$/i, /bmrkilocalories/i, /calor\w*\.(bmr|resting|basal|wellness)/i, /(bmr|resting|basal)\w*calor/i]);
+  let total = pickNum(f, [/(^|\.)calories\.burnedtotal$/i, /(^|\.)calories\.total(kilocalories|kcal)?(\.value)?$/i, /totalkilocalories/i, /calor\w*\.total/i, /total\w*calor/i]);
+  const active = pickNum(f, [/(^|\.)calories\.burnedactive$/i, /(^|\.)calories\.active(kilocalories|kcal)?(\.value)?$/i, /activekilocalories/i, /calor\w*\.active/i, /active\w*calor/i]);
+  const bmr = pickNum(f, [/(^|\.)calories\.burnedresting$/i, /(^|\.)calories\.(bmr|resting)(kilocalories|kcal)?(\.value)?$/i, /bmrkilocalories/i, /calor\w*\.(bmr|resting|basal|wellness)/i, /(bmr|resting|basal)\w*calor/i]);
   if (total == null && active != null && bmr != null) total = active + bmr;
   return { date, total, active, bmr };
 }
 function parseWeights(j) {
   const out = {};
-  const walk = o => {
-    if (Array.isArray(o)) { o.forEach(walk); return; }
+  const walk = (o, pd = null) => {
+    if (Array.isArray(o)) { o.forEach(x => walk(x, pd)); return; }
     if (!o || typeof o !== "object") return;
     const w = [o.weight, o.weightInGrams, o.weightGrams].find(v => typeof v === "number" && v > 0);
     if (w != null) {
       const ts = [o.timestampGMT, o.timestamp, o.date, o.measurementTimestamp, o.samplePk].find(v => typeof v === "number" && v > 1e11);
       let d = [o.calendarDate, o.summaryDate, o.measurementDate, o.date].find(v => typeof v === "string");
-      d = d ? d.slice(0, 10) : ts ? dkey(ts) : null;
+      d = d ? d.slice(0, 10) : pd || (ts ? dkey(ts) : null);
       const kg = w > 1000 ? w / 1000 : w;
       if (d && /^\d{4}-\d{2}-\d{2}$/.test(d) && kg > 25 && kg < 300) { const t = ts || 0; if (!out[d] || t < out[d].t) out[d] = { kg: Math.round(kg * 100) / 100, t }; } // tengo la prima del giorno (mattino)
     }
-    Object.values(o).forEach(v => { if (v && typeof v === "object") walk(v); });
+    const myD = [o.calendarDate, o.summaryDate, o.measurementDate].find(v => typeof v === "string");
+    Object.values(o).forEach(v => { if (v && typeof v === "object") walk(v, myD ? myD.slice(0, 10) : pd); });
   };
   walk(j); return out;
 }
@@ -1323,7 +1326,7 @@ async function garminSync({ force = false, quiet = false } = {}) {
     lastRaw.peso = j; okAny = true;
     let n = 0;
     Object.entries(parseWeights(j)).forEach(([k, v]) => { if (weights[k]?.src === "man") return; if (weights[k]?.kg !== v.kg) n++; weights[k] = { kg: v.kg, src: "garmin", ts: Date.now() }; });
-    if (n) msgs.push(`${n} pesate nuove`);
+    if (n) msgs.push(n === 1 ? "1 pesata nuova" : `${n} pesate nuove`);
   } catch (e) { if (okCal) msgs.push("peso: " + gErr(e)); }
   if (okCal) S.g.last = Date.now();
   const time = new Date().toLocaleTimeString("it-IT", { hour: "2-digit", minute: "2-digit" });
@@ -1517,7 +1520,8 @@ $("#gKeyShow").onclick = () => { const i = $("#gKey"), show = i.type === "passwo
 $("#gRawBtn").onclick = async () => {
   const ta = $("#gRaw");
   if (!Object.keys(lastRaw).length && S.g.mode !== "off") await garminSync({ force: true, quiet: true });
-  ta.value = Object.keys(lastRaw).length ? JSON.stringify(lastRaw, null, 1).slice(0, 8000) : "Nessuna risposta ricevuta. " + (S.g.status || "");
+  const cal = findArray(lastRaw.calorie || []);
+  ta.value = Object.keys(lastRaw).length ? JSON.stringify({ peso: lastRaw.peso, calorie_esempio: cal[cal.length - 1] }, null, 1).slice(0, 8000) : "Nessuna risposta ricevuta. " + (S.g.status || "");
   ta.classList.remove("hidden");
 };
 
