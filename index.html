@@ -207,6 +207,11 @@ details.raw{margin-top:10px;font-size:13px;color:var(--mu)}
 details.raw pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-radius:var(--r-sm);max-height:200px;overflow:auto}
 .ocrbanner{background:#1d1606;border:1px solid #5a4410;color:var(--carbs);border-radius:var(--r-sm);padding:10px 12px;font-size:14px;margin:6px 0 10px}
 
+.pdfbtn{font-stretch:100%;font-size:13px;font-weight:700;color:var(--tx);background:var(--s1);border:1px solid var(--line);border-radius:999px;padding:0 14px;min-height:36px}
+.pdfbtn:active{background:var(--s2)}
+.pdfopt{display:flex;flex-direction:column;gap:8px}
+.pdfopt .btn{justify-content:space-between;text-align:left;min-height:60px}
+.pdfopt .btn small{font-weight:500;color:var(--mu);font-size:13px}
 .chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chiprow .burnchip{margin-top:0}
 .gline{font-size:13px;color:var(--mu);margin-top:4px}
@@ -277,7 +282,7 @@ textarea.raw{width:100%;min-height:160px;background:var(--bg);color:var(--mu);bo
     <h3 class="sec">Ultimi 7 giorni <small id="weekAvg"></small></h3>
     <div class="week" id="week"></div>
     <div class="weektarget" id="weekTarget"></div>
-    <h3 class="sec">Pasti del giorno</h3>
+    <h3 class="sec">Pasti del giorno <button class="pdfbtn" id="pdfBtn" aria-label="Esporta il diario in PDF">📄 PDF</button></h3>
     <div id="diaryMeals"></div>
     <div class="btnrow" style="margin-top:6px">
       <button class="btn" id="copyPrev">Copia il giorno prima</button>
@@ -342,7 +347,7 @@ textarea.raw{width:100%;min-height:160px;background:var(--bg);color:var(--mu);bo
           <option value="direct">Diretto con la chiave API</option>
           <option value="proxy">Tramite ponte Cloudflare</option>
         </select></div>
-      <div id="gDirect" class="field" style="margin-top:8px"><label for="gKey">Chiave API personale Garmin</label><input id="gKey" type="password" autocomplete="off" placeholder="incolla la chiave"></div>
+      <div id="gDirect" class="field" style="margin-top:8px"><label for="gKey">Chiave API personale Garmin</label><div style="display:flex;gap:8px"><input id="gKey" type="password" autocomplete="off" placeholder="incolla la chiave"><button class="btn" id="gKeyShow" type="button" style="flex:none">Mostra</button></div></div>
       <div id="gProxy" style="margin-top:8px">
         <div class="field"><label for="gUrl">Indirizzo del ponte</label><input id="gUrl" type="url" autocomplete="off" placeholder="https://garmin-ponte.tuonome.workers.dev"></div>
         <div class="field" style="margin-top:8px"><label for="gPass">Password del ponte</label><input id="gPass" type="password" autocomplete="off"></div>
@@ -359,9 +364,11 @@ textarea.raw{width:100%;min-height:160px;background:var(--bg);color:var(--mu);bo
       <h4>Backup</h4>
       <p id="backupInfo"></p>
       <div class="btnrow">
-        <button class="btn pri" id="expAll">Esporta tutto</button>
-        <button class="btn" id="expFoods">Solo dispensa</button>
+        <button class="btn pri" id="expAll">Salva nel telefono</button>
+        <button class="btn" id="expShare">Invia a Drive</button>
       </div>
+      <p style="margin:8px 0">«Salva nel telefono» mette il file nella cartella Download (app «File personali»). «Invia a Drive» apre la condivisione di Android: scegli Drive e premi Salva.</p>
+      <button class="btn block" id="expFoods">Salva solo la dispensa</button>
       <button class="btn block" id="impBtn" style="margin-top:8px">Importa da file JSON</button>
       <input type="file" id="impFile" accept="application/json,.json" class="hidden">
     </div>
@@ -488,6 +495,16 @@ textarea.raw{width:100%;min-height:160px;background:var(--bg);color:var(--mu);bo
   <div class="sf"><button class="btn pri" id="numOk">Salva</button></div>
 </div>
 
+<!-- Sheet: esporta PDF -->
+<div class="sheet" id="sh-pdf" role="dialog" aria-modal="true">
+  <div class="grab"></div>
+  <div class="sh"><h3>Esporta in PDF</h3><button class="ib" data-close aria-label="Chiudi">✕</button></div>
+  <div class="sb">
+    <p class="hint" style="margin-top:0">Il file finisce nella cartella Download, su una pagina A4.</p>
+    <div class="pdfopt" id="pdfOpts"></div>
+  </div>
+</div>
+
 <div class="toast" id="toast"><span></span><button class="hidden">Annulla</button></div>
 
 <script>
@@ -502,6 +519,7 @@ const num = v => { const n = parseFloat(String(v ?? "").replace(",", ".").replac
 const r1 = n => Math.round(n * 10) / 10;
 const kgf = n => r1(n).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 const fmt = (n, d = 1) => { const v = d ? r1(n) : Math.round(n); return v.toLocaleString("it-IT", { maximumFractionDigits: d }); };
+const plur = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const norm = s => String(s || "").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g, "");
 const dkey = d => { const x = new Date(d); x.setMinutes(x.getMinutes() - x.getTimezoneOffset()); return x.toISOString().slice(0, 10); };
@@ -649,7 +667,7 @@ function renderLabel() {
     <div class="rule-thick"></div>
     ${kcalRow}
     <div class="chiprow">
-      ${hasG ? "" : `<button class="burnchip" id="burnChip">⌚ Attività: <b class="num">${D.burn ? "+" + fmt(D.burn, 0) + " kcal" : "tocca per inserire"}</b>${S.useBurn ? "" : " (non conteggiate)"}</button>`}
+      ${hasG ? "" : `<button class="burnchip" id="burnChip">⌚ Attività: <b class="num">${D.burn ? fmt(D.burn, 0) + " kcal" : "tocca per inserire"}</b></button>`}
       ${hasG && S.g.mode !== "off" && isToday ? `<button class="burnchip" id="gRefresh">↻ Aggiorna Garmin</button>` : ""}
       <button class="burnchip" id="wChip">⚖️ ${w ? `<b class="num">${kgf(w.kg)} kg</b>` : "Peso: <b>tocca per inserire</b>"}</button>
     </div>
@@ -1314,6 +1332,147 @@ async function garminSync({ force = false, quiet = false } = {}) {
   if (!quiet) toast(okCal ? "Garmin aggiornato" : "Garmin: controlla in Altro");
 }
 
+
+/* ---------- report PDF (giorno / settimana / mese) ---------- */
+const LIB_PDF = "https://cdn.jsdelivr.net/npm/jspdf@2.5.2/dist/jspdf.umd.min.js";
+const LIB_PDF_TABLE = "https://cdn.jsdelivr.net/npm/jspdf-autotable@3.8.4/dist/jspdf.plugin.autotable.min.js";
+const longDate = k => new Date(k + "T12:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+const shortDate = k => new Date(k + "T12:00").toLocaleDateString("it-IT", { weekday: "short", day: "numeric", month: "short" });
+const weekOf = k => { const d = new Date(k + "T12:00"), w = (d.getDay() + 6) % 7; const mon = addDays(k, -w); return [...Array(7)].map((_, i) => addDays(mon, i)); };
+const monthOf = k => { const [y, m] = k.split("-").map(Number), n = new Date(y, m, 0).getDate(); return [...Array(n)].map((_, i) => `${y}-${String(m).padStart(2, "0")}-${String(i + 1).padStart(2, "0")}`); };
+const P1 = n => r1(n).toLocaleString("it-IT", { minimumFractionDigits: 1, maximumFractionDigits: 1 });
+const P2 = n => (Math.round(n * 100) / 100).toLocaleString("it-IT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const P0 = n => Math.round(n).toLocaleString("it-IT");
+const sgn = n => (n > 0 ? "+" : n < 0 ? "-" : "") + P0(Math.abs(n));
+
+$("#pdfBtn").onclick = () => {
+  const wk = weekOf(cur), mo = monthOf(cur);
+  const mName = new Date(cur + "T12:00").toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+  $("#pdfOpts").innerHTML = `
+    <button class="btn" data-p="day"><span>Giorno</span><small>${esc(shortDate(cur))}</small></button>
+    <button class="btn" data-p="week"><span>Settimana</span><small>${esc(shortDate(wk[0]))} – ${esc(shortDate(wk[6]))}</small></button>
+    <button class="btn" data-p="month"><span>Mese</span><small>${esc(mName)}</small></button>`;
+  openSheet("pdf");
+};
+$("#pdfOpts").onclick = async e => {
+  const b = e.target.closest("[data-p]"); if (!b) return;
+  const lbl = b.innerHTML; b.disabled = true; b.innerHTML = `<span class="spinner"></span><small>Preparo il PDF…</small>`;
+  try {
+    await loadScript(LIB_PDF); await loadScript(LIB_PDF_TABLE);
+    const { blob, name } = b.dataset.p === "day" ? pdfDay(cur) : pdfPeriod(b.dataset.p === "week" ? weekOf(cur) : monthOf(cur), b.dataset.p);
+    saveBlob(blob, name); closeSheet("pdf"); toast("PDF salvato nella cartella Download");
+  } catch (err) { toast("PDF non creato: " + (err.message || err) + ". Serve la connessione la prima volta."); }
+  finally { b.disabled = false; b.innerHTML = lbl; }
+};
+
+function pdfBase(title, subtitle) {
+  const doc = new window.jspdf.jsPDF({ unit: "mm", format: "a4" });
+  const W = doc.internal.pageSize.getWidth();
+  doc.setFont("helvetica", "bold"); doc.setFontSize(18); doc.setTextColor(20); doc.text(title, 12, 17);
+  doc.setFont("helvetica", "normal"); doc.setFontSize(10); doc.setTextColor(90); doc.text(subtitle, W - 12, 17, { align: "right" });
+  doc.setDrawColor(20); doc.setLineWidth(1.2); doc.line(12, 21, W - 12, 21);
+  return { doc, W };
+}
+function pdfBoxes(doc, W, y, boxes) {
+  const gap = 3, bw = (W - 24 - gap * (boxes.length - 1)) / boxes.length;
+  boxes.forEach(([lab, val, note], i) => {
+    const x = 12 + i * (bw + gap);
+    doc.setFillColor(243, 243, 241); doc.roundedRect(x, y, bw, 19, 2, 2, "F");
+    doc.setFontSize(8); doc.setTextColor(100); doc.setFont("helvetica", "normal"); doc.text(lab, x + 3, y + 5);
+    doc.setFontSize(15); doc.setTextColor(20); doc.setFont("helvetica", "bold"); doc.text(val, x + 3, y + 12.5);
+    if (note) { doc.setFontSize(7); doc.setTextColor(110); doc.setFont("helvetica", "normal"); doc.text(note, x + 3, y + 17); }
+  });
+  return y + 23;
+}
+function pdfFooter(doc, W, note) {
+  const H = doc.internal.pageSize.getHeight(), n = doc.getNumberOfPages();
+  for (let i = 1; i <= n; i++) { doc.setPage(i); doc.setFontSize(7); doc.setTextColor(130); doc.setFont("helvetica", "normal");
+    doc.text(note, 12, H - 7); doc.text(`Creato con Dispensa il ${new Date().toLocaleString("it-IT", { dateStyle: "short", timeStyle: "short" })}${n > 1 ? ` · pagina ${i}/${n}` : ""}`, W - 12, H - 7, { align: "right" }); }
+}
+const PDF_HEAD = { fillColor: [22, 24, 27], textColor: 255, fontStyle: "bold" };
+// intestazioni numeriche allineate a destra come i valori
+const headRight = d => { if (d.section === "head" && d.column.index > 0) d.cell.styles.halign = "right"; };
+
+function pdfDay(k) {
+  const D = diary[k] || { e: [] }, T = sum(D.e), B = budget(k), G = useGarminGoal(k), w = weights[k];
+  const { doc, W } = pdfBase("Diario alimentare", longDate(k));
+  const act = activeK(k);
+  let y = pdfBoxes(doc, W, 26, [
+    ["Energia assunta", P0(T.kcal) + " kcal", plur(D.e.length, "alimento", "alimenti")],
+    G ? ["Bruciate (Garmin)", P0(D.gTotal) + " kcal", D.gActive != null ? `attive ${P0(D.gActive)} · a riposo ${P0(D.gBmr || 0)}` : ""] : ["Obiettivo", P0(B) + " kcal", act ? `attività ${P0(act)} kcal${S.useBurn ? " incluse" : " non incluse"}` : ""],
+    G ? ["Bilancio", sgn(T.kcal - B) + " kcal", T.kcal - B <= 0 ? "deficit" : "surplus"] : [B - T.kcal >= 0 ? "Restano" : "Oltre l'obiettivo", P0(Math.abs(B - T.kcal)) + " kcal", ""],
+    ["Peso", w ? P1(w.kg) + " kg" : "-", w ? (w.src === "garmin" ? "da Garmin" : "inserito a mano") : "non registrato"],
+  ]);
+  // totali e obiettivi + ripartizione energetica
+  const en = { carbs: T.carbs * 4, protein: T.protein * 4, fat: T.fat * 9 }, enTot = en.carbs + en.protein + en.fat || 1;
+  const pc = (v, t) => t ? Math.round(v / t * 100) + "%" : "-";
+  const rowsT = NUT.map(n => [n.sub ? "   " + n.l : n.l, n.k === "salt" ? P2(T[n.k]) + " g" : n.k === "kcal" ? P0(T.kcal) + " kcal" : P1(T[n.k]) + " g",
+    S.targets[n.k] ? (n.k === "kcal" ? P0(S.targets.kcal) + " kcal" : P1(S.targets[n.k]) + " g") : "-", pc(T[n.k], S.targets[n.k]),
+    en[n.k] != null ? Math.round(en[n.k] / enTot * 100) + "%" : ""]);
+  const nRows = D.e.length + SLOTS.filter(([s]) => D.e.some(x => x.slot === s)).length * 2 + 1;
+  const fs = nRows > 34 ? 6.5 : nRows > 24 ? 7.5 : 8.5;
+  doc.autoTable({ startY: y, head: [["Nutriente", "Totale", "Obiettivo", "% obiettivo", "% energia"]], body: rowsT, theme: "grid",
+    styles: { fontSize: 8.5, cellPadding: 1.4, lineColor: [220, 220, 220], lineWidth: 0.1, textColor: 30 }, headStyles: PDF_HEAD,
+    columnStyles: { 1: { halign: "right" }, 2: { halign: "right" }, 3: { halign: "right" }, 4: { halign: "right" } },
+    didParseCell: d => { headRight(d); if (d.section === "body" && !NUT[d.row.index].sub) d.cell.styles.fontStyle = "bold";
+      if (d.section === "body" && d.column.index === 3 && ["sugars", "satFat", "salt"].includes(NUT[d.row.index].k) && T[NUT[d.row.index].k] > S.targets[NUT[d.row.index].k]) d.cell.styles.textColor = [190, 30, 45]; },
+    margin: { left: 12, right: 12 } });
+  y = doc.lastAutoTable.finalY + 4;
+  // barra ripartizione energia
+  const bx = 12, bw = W - 24; let xx = bx;
+  [["carbs", [242, 181, 68], "Carboidrati"], ["protein", [80, 150, 230], "Proteine"], ["fat", [240, 110, 130], "Grassi"]].forEach(([kk, col, lab]) => {
+    const wv = bw * en[kk] / enTot; doc.setFillColor(...col); if (wv > 0) doc.rect(xx, y, wv, 3.5, "F");
+    doc.setFontSize(7.5); doc.setTextColor(60); if (wv > 22) doc.text(`${lab} ${Math.round(en[kk] / enTot * 100)}%`, xx + 1.5, y + 7.5); xx += wv; });
+  y += 12;
+  // dettaglio per pasto
+  const body = [];
+  const line = (name, g, n, style) => [name, g, P0(n.kcal), P1(n.carbs), P1(n.sugars), P1(n.protein), P1(n.fat), P1(n.satFat), P1(n.fiber), P2(n.salt)].map(c => style ? { content: c, styles: style } : c);
+  SLOTS.forEach(([s, name]) => {
+    const es = D.e.filter(x => x.slot === s); if (!es.length) return;
+    body.push([{ content: name, colSpan: 10, styles: { fillColor: [236, 236, 232], fontStyle: "bold", textColor: 20 } }]);
+    es.forEach(x => body.push(line(x.name, x.g ? P0(x.g) : "-", x.n)));
+    body.push(line("Totale " + name.toLowerCase(), P0(es.reduce((a, x) => a + (x.g || 0), 0)), sum(es), { fontStyle: "bold" }));
+  });
+  if (!body.length) body.push([{ content: "Nessun alimento registrato in questo giorno.", colSpan: 10, styles: { halign: "center", textColor: 120 } }]);
+  else body.push(line("TOTALE GIORNO", "", T, { fontStyle: "bold", fillColor: [22, 24, 27], textColor: 255 }));
+  doc.autoTable({ startY: y, head: [["Alimento", "g", "kcal", "Carbo", "Zucch.", "Prot.", "Grassi", "Saturi", "Fibre", "Sale"]], body, theme: "grid",
+    styles: { fontSize: fs, cellPadding: fs < 7 ? 0.8 : 1.2, lineColor: [225, 225, 225], lineWidth: 0.1, textColor: 30, overflow: "ellipsize" }, headStyles: PDF_HEAD,
+    columnStyles: Object.fromEntries([[0, { cellWidth: "auto" }], ...[1, 2, 3, 4, 5, 6, 7, 8, 9].map(i => [i, { halign: "right", cellWidth: i === 2 ? 13 : 13 }])]),
+    didParseCell: headRight, margin: { left: 12, right: 12 } });
+  pdfFooter(doc, W, "Valori calcolati dai dati per 100 g delle etichette. Grammi di nutrienti; sale in g." + (G && k === dkey(new Date()) ? " Kcal Garmin aggiornate al momento dell'export." : ""));
+  return { blob: doc.output("blob"), name: `diario-${k}.pdf` };
+}
+
+function pdfPeriod(days, kind) {
+  const title = kind === "week" ? "Riepilogo settimanale" : "Riepilogo mensile";
+  const sub = kind === "week" ? `${shortDate(days[0])} - ${shortDate(days[6])} ${days[6].slice(0, 4)}` : new Date(days[0] + "T12:00").toLocaleDateString("it-IT", { month: "long", year: "numeric" });
+  const { doc, W } = pdfBase(title, sub);
+  const rows = days.map(k => { const D = diary[k] || { e: [] }, T = sum(D.e); return { k, T, n: D.e.length, burn: D.gTotal > 0 ? D.gTotal : null, w: weights[k]?.kg ?? null }; });
+  const logged = rows.filter(r => r.n), avg = key => logged.length ? logged.reduce((a, r) => a + r.T[key], 0) / logged.length : 0;
+  const withBurn = logged.filter(r => r.burn), avgBal = withBurn.length ? withBurn.reduce((a, r) => a + r.T.kcal - r.burn, 0) / withBurn.length : null;
+  const ws = rows.filter(r => r.w != null);
+  let y = pdfBoxes(doc, W, 26, [
+    ["Media assunta", P0(avg("kcal")) + " kcal", `su ${plur(logged.length, "giorno registrato", "giorni registrati")}`],
+    ["Media bruciata (Garmin)", withBurn.length ? P0(withBurn.reduce((a, r) => a + r.burn, 0) / withBurn.length) + " kcal" : "-", withBurn.length ? plur(withBurn.length, "giorno", "giorni") : "nessun dato Garmin"],
+    ["Bilancio medio", avgBal == null ? "-" : sgn(avgBal) + " kcal", avgBal == null ? "" : avgBal <= 0 ? "deficit al giorno" : "surplus al giorno"],
+    ["Peso", ws.length ? P1(ws[ws.length - 1].w) + " kg" : "-", ws.length > 1 ? `${sgn10(ws[ws.length - 1].w - ws[0].w)} kg nel periodo` : ws.length ? "una sola pesata" : "nessuna pesata"],
+  ]);
+  const body = rows.map(r => [shortDate(r.k), r.n ? P0(r.T.kcal) : "-", r.burn ? P0(r.burn) : "-", r.n && r.burn ? sgn(r.T.kcal - r.burn) : "-",
+    ...(r.n ? [P1(r.T.carbs), P1(r.T.sugars), P1(r.T.protein), P1(r.T.fat), P1(r.T.satFat), P1(r.T.fiber), P2(r.T.salt)] : ["", "", "", "", "", "", ""]), r.w != null ? P1(r.w) : ""]);
+  const foot = (lab, f) => [lab, P0(f("kcal")), "", "", P1(f("carbs")), P1(f("sugars")), P1(f("protein")), P1(f("fat")), P1(f("satFat")), P1(f("fiber")), P2(f("salt")), ""].map(c => ({ content: c, styles: { fontStyle: "bold" } }));
+  if (logged.length) { body.push(foot("Media giorno", avg)); body.push(foot("Obiettivo", key => S.targets[key] || 0)); }
+  const fs = days.length > 7 ? 7 : 8.5;
+  doc.autoTable({ startY: y, head: [["Giorno", "kcal", "Brucia.", "Bilancio", "Carbo", "Zucch.", "Prot.", "Grassi", "Saturi", "Fibre", "Sale", "Peso"]], body, theme: "grid",
+    styles: { fontSize: fs, cellPadding: days.length > 7 ? 0.9 : 1.6, lineColor: [225, 225, 225], lineWidth: 0.1, textColor: 30 }, headStyles: PDF_HEAD,
+    columnStyles: Object.fromEntries([...Array(11)].map((_, i) => [i + 1, { halign: "right" }])),
+    didParseCell: d => { headRight(d); if (d.section === "body" && d.row.index < rows.length && !rows[d.row.index].n) d.cell.styles.textColor = 150;
+      if (d.section === "body" && d.row.index >= rows.length) d.cell.styles.fillColor = [236, 236, 232]; },
+    margin: { left: 12, right: 12 } });
+  pdfFooter(doc, W, "Medie calcolate solo sui giorni con alimenti registrati. Nutrienti in grammi.");
+  return { blob: doc.output("blob"), name: `riepilogo-${kind === "week" ? "settimana" : "mese"}-${days[0]}.pdf` };
+}
+const sgn10 = n => (n > 0 ? "+" : n < 0 ? "-" : "") + P1(Math.abs(n));
+
 /* ---------- prompt numerico ---------- */
 let numCb = null;
 function numPrompt({ title, hint, unit, value, ok, withName, nameValue }) {
@@ -1335,7 +1494,7 @@ function renderMore() {
   setGStatus(S.g.mode === "off" ? "Non collegato: le kcal attive si inseriscono a mano dalla schermata Oggi." : S.g.status || "Premi «Prova e scarica».", S.g.mode === "off" ? null : S.g.statusOk ?? null);
   const lb = S.lastBackup ? new Date(S.lastBackup) : null;
   const days = lb ? Math.floor((Date.now() - lb) / 864e5) : null;
-  $("#backupInfo").innerHTML = `${foods.length} prodotti, ${meals.length} pasti ricorrenti, ${Object.keys(diary).filter(k => diary[k].e.length).length} giorni di diario, ${wDates().length} pesate.<br>` +
+  $("#backupInfo").innerHTML = `${foods.length} prodotti, ${meals.length} pasti ricorrenti, ${plur(Object.keys(diary).filter(k => diary[k].e.length).length, "giorno", "giorni")} di diario, ${plur(wDates().length, "pesata", "pesate")}.<br>` +
     (lb ? `Ultimo backup: ${lb.toLocaleDateString("it-IT")}${days > 14 ? ` <b style="color:var(--warn)">(${days} giorni fa)</b>` : ""}.` : `<b style="color:var(--warn)">Nessun backup ancora.</b> Salvalo su Google Drive dopo averlo esportato.`);
   const bytes = Object.values(K).reduce((a, k) => a + (localStorage.getItem(k)?.length || 0), 0);
   navigator.storage?.persisted?.().then(p => {
@@ -1354,6 +1513,7 @@ $("#goalMode").onchange = e => { S.goalMode = e.target.value; persist(); renderM
 $("#gMode").onchange = e => { S.g.mode = e.target.value; S.g.tok = ""; S.g.status = ""; persist(); renderMore(); };
 [["#gKey", "key"], ["#gUrl", "url"], ["#gPass", "pass"]].forEach(([id, k]) => $(id).onchange = e => { S.g[k] = e.target.value.trim(); if (k === "key") S.g.tok = ""; persist(); });
 $("#gSync").onclick = () => { ["key", "url", "pass"].forEach(k => S.g[k] = $("#g" + k[0].toUpperCase() + k.slice(1)).value.trim()); persist(); garminSync({ force: true }); };
+$("#gKeyShow").onclick = () => { const i = $("#gKey"), show = i.type === "password"; i.type = show ? "text" : "password"; $("#gKeyShow").textContent = show ? "Nascondi" : "Mostra"; };
 $("#gRawBtn").onclick = async () => {
   const ta = $("#gRaw");
   if (!Object.keys(lastRaw).length && S.g.mode !== "off") await garminSync({ force: true, quiet: true });
@@ -1361,14 +1521,23 @@ $("#gRawBtn").onclick = async () => {
   ta.classList.remove("hidden");
 };
 
-function download(obj, name) {
-  const blob = new Blob([JSON.stringify(obj, null, 1)], { type: "application/json" });
-  const file = new File([blob], name, { type: "application/json" });
-  if (navigator.canShare?.({ files: [file] })) { navigator.share({ files: [file], title: name }).catch(() => {}); }
-  else { const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000); }
+// salva un file nella cartella Download del telefono
+function saveBlob(blob, name) {
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name;
+  document.body.appendChild(a); a.click(); setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
 }
-$("#expAll").onclick = () => { download({ app: "dispensa", v: 2, date: new Date().toISOString(), foods, meals, diary, weights, settings: { ...S, g: { ...S.g, key: "", pass: "", tok: "" } } }, `dispensa-backup-${dkey(new Date())}.json`); S.lastBackup = Date.now(); persist(); renderMore(); };
-$("#expFoods").onclick = () => { download({ app: "dispensa", v: 1, date: new Date().toISOString(), foods, meals }, `dispensa-prodotti-${dkey(new Date())}.json`); S.lastBackup = Date.now(); persist(); renderMore(); };
+const fullBackup = () => ({ app: "dispensa", v: 2, date: new Date().toISOString(), foods, meals, diary, weights, settings: { ...S, g: { ...S.g, key: "", pass: "", tok: "" } } });
+const jsonBlob = o => new Blob([JSON.stringify(o, null, 1)], { type: "application/json" });
+function backupDone(where) { S.lastBackup = Date.now(); persist(); renderMore(); toast(where); }
+$("#expAll").onclick = () => { saveBlob(jsonBlob(fullBackup()), `dispensa-backup-${dkey(new Date())}.json`); backupDone("Backup salvato nella cartella Download"); };
+$("#expFoods").onclick = () => { saveBlob(jsonBlob({ app: "dispensa", v: 2, date: new Date().toISOString(), foods, meals }), `dispensa-prodotti-${dkey(new Date())}.json`); backupDone("Dispensa salvata nella cartella Download"); };
+$("#expShare").onclick = async () => {
+  const name = `dispensa-backup-${dkey(new Date())}.json`;
+  const file = new File([jsonBlob(fullBackup())], name, { type: "application/json" });
+  if (!navigator.canShare?.({ files: [file] })) { toast("Condivisione non disponibile: usa «Salva nel telefono»"); return; }
+  try { await navigator.share({ files: [file], title: name }); backupDone("Backup inviato"); }
+  catch (e) { if (e.name !== "AbortError") toast("Condivisione non riuscita: usa «Salva nel telefono»"); }
+};
 $("#impBtn").onclick = () => $("#impFile").click();
 $("#impFile").onchange = async e => {
   const f = e.target.files[0]; e.target.value = ""; if (!f) return;
