@@ -214,6 +214,11 @@ details.raw pre{white-space:pre-wrap;background:var(--bg);padding:10px;border-ra
 .pdfopt .btn small{font-weight:500;color:var(--mu);font-size:13px}
 .chiprow{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
 .chiprow .burnchip{margin-top:0}
+.side .balsm{display:block;font-size:12px;margin-bottom:4px}
+.side .balsm b{display:inline;font-size:13px;font-stretch:100%;font-weight:700}
+.week .col{border-radius:8px}
+.week .col:active{background:var(--s1)}
+.week .col.sel span{color:var(--tx);font-weight:800}
 .gline{font-size:13px;color:var(--mu);margin-top:4px}
 .gline b{color:var(--tx)}
 .bal-neg{color:var(--ok)!important}
@@ -657,24 +662,24 @@ function renderLabel() {
   : `
     <div class="kcalrow">
       <div class="big num">${fmt(T.kcal, 0)}<small>kcal</small></div>
-      <div class="side">${rem >= 0 ? "restano" : "oltre di"}<b class="num ${rem < 0 ? "over" : ""}">${fmt(Math.abs(rem), 0)}</b></div>
+      <div class="side">${hasG ? `<span class="balsm">bilancio <b class="num ${T.kcal - D.gTotal <= 0 ? "bal-neg" : "bal-pos"}">${T.kcal - D.gTotal > 0 ? "+" : "−"}${fmt(Math.abs(T.kcal - D.gTotal), 0)}</b></span>` : ""}${rem >= 0 ? "restano" : "oltre di"}<b class="num ${rem < 0 ? "over" : ""}">${fmt(Math.abs(rem), 0)}</b></div>
     </div>
     <div class="kbar"><i class="${rem < 0 ? "over" : ""}" style="width:${pct}%"></i></div>`;
   const w = weights[cur];
   $("#dayLabel").innerHTML = `
     <h2>Valori del giorno</h2>
-    <div class="sub"><span>${D.e.length} alimenti registrati</span><span>${G ? `bruciate ${fmt(B, 0)} kcal` : `obiettivo ${fmt(B, 0)} kcal`}</span></div>
+    <div class="sub"><span>${plur(D.e.length, "alimento registrato", "alimenti registrati")}</span><span>${G ? `bruciate ${fmt(B, 0)} kcal` : `obiettivo ${fmt(B, 0)} kcal`}</span></div>
     <div class="rule-thick"></div>
     ${kcalRow}
     <div class="chiprow">
       ${hasG ? "" : `<button class="burnchip" id="burnChip">⌚ Attività: <b class="num">${D.burn ? fmt(D.burn, 0) + " kcal" : "tocca per inserire"}</b></button>`}
-      ${hasG && S.g.mode !== "off" && isToday ? `<button class="burnchip" id="gRefresh">↻ Aggiorna Garmin</button>` : ""}
+      ${hasG ? `<button class="burnchip" id="gRefresh" aria-label="Kcal bruciate secondo Garmin, tocca per aggiornare">⌚ <b class="num">${fmt(D.gTotal, 0)} kcal</b></button>` : ""}
       <button class="burnchip" id="wChip">⚖️ ${w ? `<b class="num">${kgf(w.kg)} kg</b>` : "Peso: <b>tocca per inserire</b>"}</button>
     </div>
     <div class="rule-mid"></div>
     ${NUT.slice(1).map(row).join("")}`;
   $("#burnChip") && ($("#burnChip").onclick = editBurn);
-  $("#gRefresh") && ($("#gRefresh").onclick = () => garminSync({ force: true }));
+  $("#gRefresh") && ($("#gRefresh").onclick = () => { if (S.g.mode !== "off") garminSync({ force: true }); });
   $("#wChip").onclick = () => editWeight(cur);
 }
 
@@ -756,10 +761,12 @@ function renderDiary() {
       </div></div>`;
   }).join("");
   // settimana
-  const days = [...Array(7)].map((_, i) => addDays(cur, i - 6));
+  const todayK = dkey(new Date()), end = cur <= todayK && cur > addDays(todayK, -7) ? todayK : cur;
+  const days = [...Array(7)].map((_, i) => addDays(end, i - 6));
   const vals = days.map(k => sum(diary[k]?.e || []).kcal);
   const max = Math.max(...vals, ...days.map(budget), 1);
-  $("#week").innerHTML = days.map((k, i) => `<div class="col ${k === cur ? "today" : ""}"><i class="${vals[i] > budget(k) ? "over" : ""}" style="height:${(vals[i] / max) * 100}%"></i><span>${new Date(k + "T12:00").toLocaleDateString("it-IT", { weekday: "narrow" })}</span></div>`).join("");
+  $("#week").innerHTML = days.map((k, i) => `<button class="col ${k === cur ? "today sel" : ""}" data-k="${k}" aria-label="Apri ${new Date(k + "T12:00").toLocaleDateString("it-IT", { weekday: "long", day: "numeric" })}"><i class="${vals[i] > budget(k) ? "over" : ""}" style="height:${(vals[i] / max) * 100}%"></i><span>${new Date(k + "T12:00").toLocaleDateString("it-IT", { weekday: "narrow" })} ${+k.slice(8)}</span></button>`).join("");
+  $("#week").onclick = e => { const b = e.target.closest("[data-k]"); if (b && b.dataset.k !== cur) { cur = b.dataset.k; render(); } };
   const logged = vals.filter(v => v > 0);
   $("#weekAvg").textContent = logged.length ? `media ${fmt(logged.reduce((a, b) => a + b, 0) / logged.length, 0)} kcal` : "";
   $("#weekTarget").textContent = `obiettivo base ${fmt(S.targets.kcal, 0)} kcal`;
